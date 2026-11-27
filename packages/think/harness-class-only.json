@@ -160,5 +160,32 @@
       "file": "chat-recovery-public.test.ts",
       "test": "chat recovery, through public behaviour > ends a stalled turn with an error when onChatRecovery throws"
     }
+  },
+  {
+    "file": "think-session.test.ts",
+    "test": "Think — onChatRecovery > fires onChatRecovery for an interrupted fiber",
+    "reason": "an interrupted turn made from seeded private stream and fiber rows (`insertInterruptedStream`, `insertInterruptedFiber`), recovered by hand (`triggerFiberRecovery`)",
+    "successor": {
+      "file": "chat-recovery-public.test.ts",
+      "test": "chat recovery, through public behaviour > onChatRecovery's context > tells onChatRecovery the interrupted turn's partial text and when it was interrupted"
+    }
+  },
+  {
+    "file": "think-session.test.ts",
+    "test": "Think — onChatRecovery > recovers a pre-stream interrupted chat fiber from its early snapshot",
+    "reason": "a seeded private fiber snapshot with no stream rows, recovered by hand",
+    "successor": {
+      "file": "chat-recovery-public.test.ts",
+      "test": "chat recovery, through public behaviour > onChatRecovery's context > tells onChatRecovery of a turn interrupted before it streamed anything, with no partial"
+    }
+  },
+  {
+    "file": "think-session.test.ts",
+    "test": "Think — onChatRecovery > exposes recoveryRootRequestId on the onChatRecovery context (#1631)",
+    "reason": "a seeded private incident and fiber, recovered by hand",
+    "successor": {
+      "file": "chat-recovery-public.test.ts",
+      "test": "chat recovery, through public behaviour > onChatRecovery's context > names the interrupted turn as the root of its recovery"
+    }
   }
 ]

@@ -40,6 +40,7 @@ import {
   getToolName,
   isToolUIPart,
   type LanguageModel,
+  type LanguageModelUsage,
   type ToolSet,
   type TypedToolCall,
   type UIMessage
@@ -571,13 +572,19 @@ export class Think<
                 })
           } as unknown as ToolCallResultContext);
         },
-        onStepFinish: async ({ message, finishReason, operationId, step }) => {
+        onStepFinish: async ({
+          message,
+          finishReason,
+          operationId,
+          step,
+          usage
+        }) => {
           await this.#chunkHooks;
           // The step before this one ran its tools since: its results are
           // in this message now.
           await this.#endStep(operationId, message);
           const segment = stepSegments(message);
-          const ended = { operationId, step, finishReason, segment };
+          const ended = { operationId, step, finishReason, segment, usage };
           // A step that called tools ends once they ran, as an AI SDK step
           // does: at the next step, or at the turn's end.
           if (stepResultOf(message, segment).toolCalls.length > 0) {
@@ -971,6 +978,7 @@ export class Think<
     await this.#extensionHooks.stepFinish({
       stepNumber: step.step,
       finishReason: step.finishReason ?? "unknown",
+      ...(step.usage && { usage: step.usage }),
       ...result
       // SAFETY: the fields a step snapshot reads are all here.
     } as unknown as StepContext);
@@ -978,6 +986,7 @@ export class Think<
       ...result,
       response: { messages: [] },
       finishReason: step.finishReason,
+      ...(step.usage && { usage: step.usage }),
       message,
       stepNumber: step.step,
       requestId: step.operationId
@@ -2115,6 +2124,8 @@ type OpenStep = {
   readonly finishReason: string | undefined;
   /** Which of the reply's steps it is, counted by `step-start` parts. */
   readonly segment: number;
+  /** The step's token usage, when the provider gave it. */
+  readonly usage?: LanguageModelUsage;
 };
 
 /** The fields of a `StepConfig` the harness-backed Think applies. */

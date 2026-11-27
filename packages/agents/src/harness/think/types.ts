@@ -15,7 +15,8 @@ import type {
   UIMessage,
   UIMessageChunk,
   StreamTextTransform,
-  ToolCallRepairFunction
+  ToolCallRepairFunction,
+  LanguageModelUsage
 } from "ai";
 import type { ClientToolSchema } from "../../chat/client-tools";
 import type {
@@ -357,6 +358,8 @@ export type ThinkStepFinishContext = ThinkHookContext & {
   /** The assistant message as persisted after this model call. */
   readonly message: UIMessage;
   readonly finishReason: string | undefined;
+  /** @internal The model call's token usage, when the provider gave it. */
+  readonly usage?: LanguageModelUsage;
 };
 
 /** Context for `onChunk`. @experimental */

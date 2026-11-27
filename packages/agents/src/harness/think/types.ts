@@ -13,7 +13,9 @@ import type {
   ToolChoice,
   ToolSet,
   UIMessage,
-  UIMessageChunk
+  UIMessageChunk,
+  StreamTextTransform,
+  ToolCallRepairFunction
 } from "ai";
 import type { ClientToolSchema } from "../../chat/client-tools";
 import type {
@@ -290,6 +292,30 @@ export type ThinkTurnConfig = {
   readonly providerOptions?: Record<string, Record<string, JSONValue>>;
   readonly maxOutputTokens?: number;
   readonly temperature?: number;
+  /** @internal The AI SDK's call settings, passed to `streamText` as given. */
+  readonly topP?: number;
+  /** @internal */
+  readonly topK?: number;
+  /** @internal */
+  readonly presencePenalty?: number;
+  /** @internal */
+  readonly frequencyPenalty?: number;
+  /** @internal */
+  readonly stopSequences?: string[];
+  /** @internal */
+  readonly seed?: number;
+  /** @internal */
+  readonly maxRetries?: number;
+  /** @internal */
+  readonly headers?: Record<string, string | undefined>;
+  /** @internal `streamText`'s `experimental_transform`, for this call. */
+  readonly transform?:
+    | StreamTextTransform<ToolSet>
+    | StreamTextTransform<ToolSet>[];
+  /** @internal `streamText`'s `experimental_repairToolCall`, for this call. */
+  readonly repairToolCall?: ToolCallRepairFunction<ToolSet>;
+  /** @internal Whether reasoning reaches the stream; default true. */
+  readonly sendReasoning?: boolean;
 };
 
 /** Context for `beforeToolCall`. @experimental */

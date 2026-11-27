@@ -285,6 +285,8 @@ export class Think<
 
   /** Model calls per turn. Read per call, so a subclass field applies. */
   maxSteps = 10;
+  /** Whether reasoning reaches the stream, as in Think; a turn may say. */
+  sendReasoning = true;
 
   readonly harness: ThinkHarness;
   readonly #chat: ThinkChat;
@@ -1963,8 +1965,22 @@ export class Think<
       }),
       ...(config.temperature !== undefined && {
         temperature: config.temperature
-      })
-    };
+      }),
+      // The rest of Think's call settings, as `streamText` takes them.
+      ...defined({
+        topP: config.topP,
+        topK: config.topK,
+        presencePenalty: config.presencePenalty,
+        frequencyPenalty: config.frequencyPenalty,
+        stopSequences: config.stopSequences,
+        seed: config.seed,
+        maxRetries: config.maxRetries,
+        headers: config.headers,
+        transform: config.experimental_transform,
+        repairToolCall: config.repairToolCall
+      }),
+      sendReasoning: config.sendReasoning ?? this.sendReasoning
+    } as ThinkTurnConfig;
   }
 
   async #beforeToolCall(call: {
@@ -2178,6 +2194,13 @@ function stepResultOf(message: UIMessage, segment: number) {
     toolCalls,
     toolResults
   };
+}
+
+/** `fields` without its undefined ones. */
+function defined<T extends Record<string, unknown>>(fields: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined)
+  ) as Partial<T>;
 }
 
 /** The fields `folded` set or changed relative to `own`. */

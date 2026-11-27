@@ -125,6 +125,7 @@ import type {
   ThinkSessionId,
   ThinkSessionInfo,
   ThinkSubmitOptions,
+  ThinkTurnConfig,
   ToolRecovery
 } from "./types";
 
@@ -2237,6 +2238,13 @@ export class ThinkHarness<TOOLS extends ToolSet = ToolSet>
       ...(config.temperature !== undefined && {
         temperature: config.temperature
       }),
+      ...callSettingsOf(config),
+      ...(config.transform !== undefined && {
+        experimental_transform: config.transform
+      }),
+      ...(config.repairToolCall !== undefined && {
+        experimental_repairToolCall: config.repairToolCall
+      }),
       stopWhen: stepCountIs(1),
       abortSignal: signal,
       onError: ({ error }) => {
@@ -2248,6 +2256,7 @@ export class ThinkHarness<TOOLS extends ToolSet = ToolSet>
     const stream = result.toUIMessageStream({
       originalMessages: [] as UIMessage[],
       generateMessageId: () => messageId,
+      ...(config.sendReasoning === false && { sendReasoning: false }),
       // The participant who started the turn runs its client tools.
       messageMetadata: ({ part }) =>
         part.type === "start" && owner !== undefined ? { owner } : undefined
@@ -3276,6 +3285,30 @@ function toolHash(tool: ToolSet[string] | undefined): Promise<string> {
     toolHashes.set(tool, made);
   }
   return made;
+}
+
+/** The AI SDK call settings a `beforeTurn` set, for `streamText`. */
+function callSettingsOf(config: ThinkTurnConfig) {
+  const {
+    topP,
+    topK,
+    presencePenalty,
+    frequencyPenalty,
+    stopSequences,
+    seed,
+    maxRetries,
+    headers
+  } = config;
+  return {
+    ...(topP !== undefined && { topP }),
+    ...(topK !== undefined && { topK }),
+    ...(presencePenalty !== undefined && { presencePenalty }),
+    ...(frequencyPenalty !== undefined && { frequencyPenalty }),
+    ...(stopSequences !== undefined && { stopSequences }),
+    ...(seed !== undefined && { seed }),
+    ...(maxRetries !== undefined && { maxRetries }),
+    ...(headers !== undefined && { headers })
+  };
 }
 
 function toolRecovery(tool: object): ToolRecovery {

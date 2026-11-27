@@ -1351,10 +1351,16 @@ export class Think<
       result.status === "done" && result.messageId !== undefined
         ? this.#transcript.messages.find((m) => m.id === result.messageId)
         : undefined;
+    // A `beforeTurn` that asked for structured output gets it parsed.
+    const output =
+      result.status === "done"
+        ? this.harness.operationOutput(session.id, receipt.operationId)
+        : undefined;
     return {
       ...saveResult(result),
       continuation: wait.continuation === true,
-      ...(message && { message: message as unknown as SessionMessage })
+      ...(message && { message: message as unknown as SessionMessage }),
+      ...(output !== undefined && { output })
     };
   }
 
@@ -2003,7 +2009,8 @@ export class Think<
         maxRetries: config.maxRetries,
         headers: config.headers,
         transform: config.experimental_transform,
-        repairToolCall: config.repairToolCall
+        repairToolCall: config.repairToolCall,
+        output: config.output
       }),
       sendReasoning: config.sendReasoning ?? this.sendReasoning
     } as ThinkTurnConfig;

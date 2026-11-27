@@ -587,5 +587,3 @@ export { backoffDelay } from "../retries";
  * starting sub-agent). Sibling-package support, not a public API.
  */
 export { broadcastReachesUnlistedSockets } from "../dynamic-agents/unlisted-sockets";
-
-export { chunksOfMessage } from "./message-chunks";

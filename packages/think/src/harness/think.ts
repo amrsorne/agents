@@ -75,7 +75,11 @@ import {
   loadThinkExtensions,
   ThinkExtensionHooks
 } from "../extensions/wiring";
-import type { ExtensionConfig, OnStartDegradation } from "../turn-types";
+import type {
+  ExtensionConfig,
+  MessageMetadataCallback,
+  OnStartDegradation
+} from "../turn-types";
 import { ThinkSkills } from "../skills-runtime";
 import { declaredOverrides } from "../overrides";
 import type { SkillScriptRunner, SkillSource } from "agents/skills";
@@ -297,6 +301,12 @@ export class Think<
   maxSteps = 10;
   /** Whether reasoning reaches the stream, as in Think; a turn may say. */
   sendReasoning = true;
+
+  /**
+   * Metadata for every assistant message, as on Think. A turn's
+   * `beforeTurn` may return its own `messageMetadata` instead.
+   */
+  messageMetadata?: MessageMetadataCallback;
 
   readonly harness: ThinkHarness;
   readonly #chat: ThinkChat;
@@ -2088,6 +2098,7 @@ export class Think<
         : undefined;
     const toolChoice =
       step.toolChoice ?? config.toolChoice ?? (final ? "required" : undefined);
+    const writer = config.messageMetadata ?? this.messageMetadata;
     const sentSystem =
       final && typeof system === "string"
         ? [system, thinkFinalAnswerInstruction(final.name)]
@@ -2129,7 +2140,17 @@ export class Think<
         repairToolCall: config.repairToolCall,
         output: config.output
       }),
-      sendReasoning: config.sendReasoning ?? this.sendReasoning
+      sendReasoning: config.sendReasoning ?? this.sendReasoning,
+      // As in Think: the turn's writer, else the agent's, told whether the
+      // turn continues a reply.
+      ...(writer && {
+        messageMetadata: ({ part }: { readonly part: unknown }) =>
+          writer({
+            // SAFETY: the parts are the AI SDK's stream parts.
+            part: part as Parameters<MessageMetadataCallback>[0]["part"],
+            continuation: turn.continuation
+          })
+      })
     } as ThinkTurnConfig;
   }
 

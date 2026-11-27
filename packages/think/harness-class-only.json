@@ -175,11 +175,5 @@
     "test": "Think — onChatRecovery > sweeps incidents that have been inactive past the TTL",
     "reason": "the class's incident TTL sweep over seeded private incident rows (`seedIncidentForTest`)",
     "mechanicsOnly": true
-  },
-  {
-    "file": "think-session.test.ts",
-    "test": "Think — onChatRecovery > marks the incident failed when onChatRecovery throws",
-    "reason": "the private incident row's `failed` status and reason; what a client sees when onChatRecovery throws is asserted by 'surfaces the stall as a terminal error when onChatRecovery throws'",
-    "mechanicsOnly": true
   }
 ]

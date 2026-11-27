@@ -367,16 +367,15 @@ export class Think<
         readonly own: TurnConfig | void;
         /** The default model, once a call of the turn resolved it. */
         defaultModel?: LanguageModel;
+        /** The messages `beforeTurn` rewrote the turn's prompt to, if any. */
+        messages?: TurnConfig["messages"];
       }
     | undefined;
   /**
    * What started each operation (Think's `TurnTrigger`) and its turn's
    * abort signal, by operation id, until it settles.
    */
-  readonly #turns = new Map<
-    string,
-    { readonly trigger: TurnTrigger; readonly abort: AbortController }
-  >();
+  readonly #turns = new Map<string, { readonly trigger: TurnTrigger }>();
   /**
    * A step that called tools, by operation, until its tools ran: at most
    * one per running operation, removed when it ends.
@@ -392,8 +391,8 @@ export class Think<
     {
       readonly operationId: string;
       readonly input: unknown;
-      /** When `beforeToolCall` was asked, for the call's duration. */
-      readonly started: number;
+      /** When the call was decided, for its duration. */
+      started: number;
     }
   >();
   /** Builds string models through one cached default provider, as Think. */
@@ -536,19 +535,21 @@ export class Think<
           return decision;
         },
         afterToolCall: async (result) => {
+          const kept = this.#modelInputs.get(result.toolCallId);
+          // From the decision to run it to its result, as Think times
+          // `execute`: not the approval before it or the hooks after.
+          const toolExecutionMs = kept ? Date.now() - kept.started : 0;
           await this.#extensionHooks.toolCallFinish({
             // SAFETY: a snapshot reads the name, id and input only.
             toolCall: result as unknown as TypedToolCall<ToolSet>,
             stepNumber: undefined,
-            durationMs: 0,
+            durationMs: toolExecutionMs,
             success: result.ok,
             ...(result.ok
               ? { output: result.output }
               : { error: result.errorText })
           });
-          const kept = this.#modelInputs.get(result.toolCallId);
           const modelInput = kept ? kept.input : result.input;
-          const toolExecutionMs = kept ? Date.now() - kept.started : 0;
           this.#modelInputs.delete(result.toolCallId);
           return this.afterToolCall({
             toolName: result.toolName,
@@ -661,10 +662,6 @@ export class Think<
         event.type === "operation" &&
         (event.status.status === "done" || event.status.status === "unanswered")
       ) {
-        const turn = this.#turns.get(event.status.operationId);
-        if (turn && event.status.status === "unanswered") {
-          turn.abort.abort(event.status.reason);
-        }
         this.#turns.delete(event.status.operationId);
         // A call the operation left without an afterToolCall is forgotten.
         for (const [toolCallId, kept] of this.#modelInputs) {
@@ -958,7 +955,7 @@ export class Think<
   #turnOf(operationId: string) {
     let turn = this.#turns.get(operationId);
     if (!turn) {
-      turn = { trigger: "submission", abort: new AbortController() };
+      turn = { trigger: "submission" };
       this.#turns.set(operationId, turn);
     }
     return turn;
@@ -1632,10 +1629,7 @@ export class Think<
       typeof userMessage === "function"
         ? await userMessage(this.messages)
         : toInput(userMessage);
-    this.#turns.set(operationId, {
-      trigger: "rpc",
-      abort: new AbortController()
-    });
+    this.#turns.set(operationId, { trigger: "rpc" });
     options?.signal?.addEventListener(
       "abort",
       () => void this.harness.session().abort(operationId),
@@ -1924,6 +1918,26 @@ export class Think<
     this.#turnMaxSteps = config.maxSteps;
     // Then `beforeStep`, before each model call, as the AI SDK's
     // `prepareStep` runs in Think. Its fields win for this call.
+    // A `beforeTurn` that rewrote the messages rewrote them for the whole
+    // turn, as Think's base prompt: a later call sends them with what this
+    // turn's reply added since.
+    if (first && config.messages && this.#ownTurn) {
+      this.#ownTurn.messages = config.messages;
+    }
+    const rewritten = this.#ownTurn?.messages;
+    const latest = turn.messages.at(-1);
+    const turnMessages =
+      rewritten === undefined
+        ? undefined
+        : first || latest?.role !== "assistant"
+          ? rewritten
+          : [
+              ...rewritten,
+              ...(await convertToModelMessages([latest], {
+                tools,
+                ignoreIncompleteToolCalls: true
+              }))
+            ];
     const self = this;
     const step: StepFields = isMethodOverridden(this, "beforeStep")
       ? (((await this.beforeStep({
@@ -1934,13 +1948,13 @@ export class Think<
               ? self.resolveModel(config.model)
               : resolveDefault();
           },
-          messages: context.messages,
+          messages: turnMessages ?? context.messages,
           experimental_context: undefined
         } as unknown as PrepareStepContext)) ?? {}) as StepFields)
       : {};
-    const stepSystem = step.instructions ?? step.system;
+    const stepSystem = systemText(step.instructions ?? step.system);
     const system =
-      (typeof stepSystem === "string" ? stepSystem : undefined) ??
+      stepSystem ??
       config.instructions ??
       config.system ??
       systemPromptForTurn(
@@ -1951,7 +1965,7 @@ export class Think<
     // Without an override, the turn's one resolution of the default.
     const sent =
       model !== undefined ? this.resolveModel(model) : resolveDefault();
-    const messages = step.messages ?? (first ? config.messages : undefined);
+    const messages = step.messages ?? turnMessages;
     const activeTools = step.activeTools ?? config.activeTools;
     const toolChoice = step.toolChoice ?? config.toolChoice;
     return {
@@ -2000,11 +2014,12 @@ export class Think<
   }): Promise<ThinkToolCallDecision | void> {
     // `afterToolCall` sees the input the model gave, as in Think, even when
     // the call runs with one `beforeToolCall` substituted.
-    this.#modelInputs.set(call.toolCallId, {
+    const kept = {
       operationId: call.operationId,
       input: call.input,
       started: Date.now()
-    });
+    };
+    this.#modelInputs.set(call.toolCallId, kept);
     let decision: ToolCallDecision | void;
     try {
       decision = await this.beforeToolCall({
@@ -2020,6 +2035,8 @@ export class Think<
       // the error as the AI SDK words it in Think.
       return { action: "block", reason: String(error) };
     }
+    // The call's time starts once it is decided.
+    kept.started = Date.now();
     if (!decision) return;
     switch (decision.action) {
       case "block":
@@ -2205,6 +2222,20 @@ function stepResultOf(message: UIMessage, segment: number) {
     toolCalls,
     toolResults
   };
+}
+
+/**
+ * A step's `instructions` or `system` as text: a string, or the text of
+ * the system messages the AI SDK also takes there.
+ */
+function systemText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  const messages = Array.isArray(value) ? value : value ? [value] : [];
+  const texts = messages.flatMap((message: unknown) => {
+    const content = (message as { content?: unknown } | null)?.content;
+    return typeof content === "string" ? [content] : [];
+  });
+  return texts.length > 0 ? texts.join("\n\n") : undefined;
 }
 
 /** `fields` without its undefined ones. */

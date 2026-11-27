@@ -1,3 +1,4 @@
+import decorators from "@babel/plugin-proposal-decorators";
 import babel from "@rolldown/plugin-babel";
 import type { Plugin } from "vite";
 
@@ -87,9 +88,7 @@ export default function agents(options: AgentsPluginOptions = {}): Plugin[] {
       presets: [
         {
           preset: () => ({
-            plugins: [
-              ["@babel/plugin-proposal-decorators", { version: "2023-11" }]
-            ]
+            plugins: [[decorators, { version: "2023-11" }]]
           }),
           rolldown: { filter: { code: "@" } }
         }

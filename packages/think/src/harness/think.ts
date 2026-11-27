@@ -795,6 +795,8 @@ export class Think<
         error: `No pending approval "${executionId}"`
       };
     }
+    // A decided call is never listed again.
+    this.#actionDescriptors.delete(pending.descriptor.toolCallId);
     const session = this.harness.session();
     const receipt = await session.submit(
       {
@@ -915,6 +917,7 @@ export class Think<
   }
 
   async clearMessages(): Promise<void> {
+    this.#actionDescriptors.clear();
     await this.harness.session().reset();
     await this.#sync();
   }

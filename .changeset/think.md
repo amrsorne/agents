@@ -4,6 +4,7 @@
 
 Think: scheduled tasks, submissions and extensions.
 
+- A server tool call cut off by a restart is reported to the model as interrupted instead of run again. Mark a tool that is safe to repeat with `recovery: "rerun"`; the built-in read-only tools already are. See [Tools cut off by a restart](https://developers.cloudflare.com/agents/api-reference/think/tools/#tools-cut-off-by-a-restart).
 - Scheduled tasks from `getScheduledTasks()` move to new storage, and existing task rows migrate forward on first start. `getScheduledTasksScope()` is removed: a sub-agent now arms its own declared tasks, and its root wakes it. See [Scheduled tasks](https://developers.cloudflare.com/agents/api-reference/think/#scheduled-tasks).
 - `submitMessages` stores each message whole instead of cutting messages over 1.8 MB; a submission over 16 MiB now throws `TaskSerializationError`. Metadata over about 1.8 MB is refused.
 - A messenger reply is one delivery that answers again or apologizes after a reset, by how far it got. `messengerReplySnapshot`, `parseMessengerReplySnapshot`, `MessengerReplySnapshot`, `MESSENGER_REPLY_FIBER_NAME`, `DeliveryTag` and `defaultDeliveryTag` are removed, `messengerReplyRecoveryMode()` takes a stage, and `ThinkMessengerRuntime` no longer has `handleFiberRecovery()`, `hasLiveReply()`, `initialReplySnapshot()` or `executeLiveReply()`. `deliverMessengerReply()` takes `onStage` instead of `checkpoint`, `fiber` and `snapshotThread`. Replies a reset left open in think@0.24.0 are carried forward.

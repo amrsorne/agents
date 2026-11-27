@@ -447,6 +447,23 @@ createBrowserTools({
 
 See [Browse the Web](https://github.com/cloudflare/agents/blob/main/docs/agents/browse-the-web.md) for the full CDP helper API reference, security model, and limitations.
 
+## Tools cut off by a restart
+
+A tool call can be cut off part way when the agent restarts, for example on a deploy or an eviction. When the turn continues, Think doesn't run that call again, because its side effects may already have happened. It tells the model the call was interrupted and may or may not have taken effect, and the model decides what to do next.
+
+A tool whose call is safe to repeat, such as a read or a lookup, can ask to be run again instead:
+
+```ts
+search: {
+  ...tool({ description: "Search the docs", inputSchema, execute }),
+  recovery: "rerun"
+}
+```
+
+The built-in read-only tools are marked this way: the workspace's `read`, `ls`, `grep` and `find`, `fetch_url`, `activate_skill` and `read_skill_resource`.
+
+**Upgrading:** earlier versions ran a cut-off tool call again when the turn continued. If one of your tools relied on that and is safe to repeat, add `recovery: "rerun"` to it. Leave any tool that writes, sends or charges unmarked.
+
 ## Extensions
 
 Extensions are dynamically loaded sandboxed Workers that add tools at runtime. The LLM can write extension source code, load it, and use the new tools on the next turn.
